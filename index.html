@@ -1,0 +1,202 @@
+html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tom & Jerry: Cheese Chase</title>
+  <style>
+    body {
+      margin: 0;
+      background: #2b1d0e;
+      color: #fff8e7;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      overflow: hidden;
+    }
+    h1 {
+      margin: 0 0 8px 0;
+      font-size: 26px;
+      color: #ffd166;
+      text-shadow: 2px 2px 0 #000;
+    }
+    .stats {
+      display: flex;
+      gap: 24px;
+      font-size: 18px;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+    canvas {
+      background: #f4e4c1;
+      border: 6px solid #8d5524;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+      cursor: pointer;
+    }
+    p {
+      margin-top: 10px;
+      font-size: 14px;
+      color: #d4a373;
+    }
+  </style>
+</head>
+<body>
+  <h1>🐱 Tom & Jerry: Cheese Chase 🐭</h1>
+  <div class="stats">
+    <span>Score: <span id="score">0</span></span>
+    <span>Best: <span id="best">0</span></span>
+  </div>
+  <canvas id="game" width="500" height="450"></canvas>
+  <p>Use Arrow Keys / WASD (or click/tap) to help Jerry grab the cheese!</p>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score");
+    const bestEl = document.getElementById("best");
+
+    let score = 0;
+    let best = 0;
+    let gameOver = false;
+
+    const jerry = { x: 250, y: 225, size: 28, speed: 4.5 };
+    const tom = { x: 60, y: 60, size: 36, speed: 2.1 };
+    const cheese = { x: 400, y: 350, size: 24 };
+
+    const keys = {};
+    window.addEventListener("keydown", e => {
+      keys[e.key.toLowerCase()] = true;
+      if (gameOver && e.code === "Space") resetGame();
+    });
+    window.addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+
+    // Click or tap to move / restart
+    canvas.addEventListener("click", e => {
+      if (gameOver) {
+        resetGame();
+        return;
+      }
+      const rect = canvas.getBoundingClientRect();
+      jerry.x = e.clientX - rect.left;
+      jerry.y = e.clientY - rect.top;
+    });
+
+    function spawnCheese() {
+      cheese.x = 35 + Math.random() * (canvas.width - 70);
+      cheese.y = 35 + Math.random() * (canvas.height - 70);
+    }
+
+    function resetGame() {
+      score = 0;
+      scoreEl.textContent = score;
+      jerry.x = 250;
+      jerry.y = 225;
+      tom.x = 50;
+      tom.y = 50;
+      tom.speed = 2.1;
+      gameOver = false;
+      spawnCheese();
+    }
+
+    function update() {
+      if (gameOver) return;
+
+      // Move Jerry
+      if (keys["arrowup"] || keys["w"]) jerry.y -= jerry.speed;
+      if (keys["arrowdown"] || keys["s"]) jerry.y += jerry.speed;
+      if (keys["arrowleft"] || keys["a"]) jerry.x -= jerry.speed;
+      if (keys["arrowright"] || keys["d"]) jerry.x += jerry.speed;
+
+      // Keep Jerry inside walls
+      jerry.x = Math.max(20, Math.min(canvas.width - 20, jerry.x));
+      jerry.y = Math.max(20, Math.min(canvas.height - 20, jerry.y));
+
+      // Move Tom toward Jerry
+      const dx = jerry.x - tom.x;
+      const dy = jerry.y - tom.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0) {
+        tom.x += (dx / dist) * tom.speed;
+        tom.y += (dy / dist) * tom.speed;
+      }
+
+      // Check if Jerry got the cheese
+      if (Math.hypot(jerry.x - cheese.x, jerry.y - cheese.y) < 28) {
+        score += 10;
+        scoreEl.textContent = score;
+        if (score > best) {
+          best = score;
+          bestEl.textContent = best;
+        }
+        tom.speed += 0.15; // Tom speeds up!
+        spawnCheese();
+      }
+
+      // Check if Tom caught Jerry
+      if (dist < 28) {
+        gameOver = true;
+      }
+    }
+
+    function drawFloor() {
+      ctx.strokeStyle = "#e6cfa3";
+      ctx.lineWidth = 2;
+      for (let y = 50; y < canvas.height; y += 50) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawFloor();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      // Draw Cheese
+      ctx.font = "28px Arial";
+      ctx.fillText("🧀", cheese.x, cheese.y);
+
+      // Draw Jerry
+      ctx.font = "30px Arial";
+      ctx.fillText("🐭", jerry.x, jerry.y);
+
+      // Draw Tom
+      ctx.font = "38px Arial";
+      ctx.fillText("🐱", tom.x, tom.y);
+
+      if (gameOver) {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.72)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = "#ffd166";
+        ctx.font = "bold 36px sans-serif";
+        ctx.fillText("Tom Caught Jerry!", canvas.width / 2, canvas.height / 2 - 25);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "20px sans-serif";
+        ctx.fillText("Final Score: " + score, canvas.width / 2, canvas.height / 2 + 15);
+        ctx.font = "16px sans-serif";
+        ctx.fillText("Press SPACE or Click to Play Again", canvas.width / 2, canvas.height / 2 + 50);
+      }
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    spawnCheese();
+    loop();
+  </script>
+</body>
+</html>
